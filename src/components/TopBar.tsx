@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Search, Volume2, VolumeX, X } from 'lucide-react';
 import { ENTITY_META, Entity, ViewMode } from '../types/ecosystem';
 import { searchEntities } from '../utils/graphAnalytics';
 
@@ -9,6 +9,8 @@ interface TopBarProps {
   entities: Entity[];
   onSelectEntity: (entityId: string) => void;
   onResetHome: () => void;
+  soundEnabled: boolean;
+  onToggleSound: () => void;
 }
 
 const NAV_ITEMS: Array<{ id: ViewMode; label: string }> = [
@@ -24,6 +26,8 @@ export const TopBar: React.FC<TopBarProps> = ({
   entities,
   onSelectEntity,
   onResetHome,
+  soundEnabled,
+  onToggleSound,
 }) => {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
@@ -192,9 +196,24 @@ export const TopBar: React.FC<TopBarProps> = ({
         })}
         <button
           type="button"
+          onClick={onToggleSound}
+          aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
+          aria-pressed={soundEnabled}
+          title={soundEnabled ? 'Sound FX: ON' : 'Sound FX: OFF'}
+          className={`p-1 sm:px-2 sm:py-1 sm:border font-mono-tabular text-[10px] tracking-[0.08em] flex items-center gap-1.5 cursor-pointer transition-colors ${
+            soundEnabled
+              ? 'sm:border-[#343434] text-[#e8ff00] sm:hover:border-[#e8ff00]'
+              : 'sm:border-[#242422] text-[#7c7c78] hover:text-[#f1f1ed]'
+          }`}
+        >
+          {soundEnabled ? <Volume2 className="w-3.5 h-3.5" /> : <VolumeX className="w-3.5 h-3.5" />}
+          <span className="hidden md:inline">{soundEnabled ? 'SFX' : 'MUTE'}</span>
+        </button>
+        <button
+          type="button"
           onClick={() => setMobileSearchOpen((prev) => !prev)}
           aria-label="Toggle search"
-          className="sm:hidden p-1.5 text-[#949494] hover:text-[#e8ff00] cursor-pointer"
+          className="sm:hidden p-1 text-[#949494] hover:text-[#e8ff00] cursor-pointer"
         >
           {mobileSearchOpen ? <X className="w-3.5 h-3.5" /> : <Search className="w-3.5 h-3.5" />}
         </button>

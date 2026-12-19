@@ -1,6 +1,12 @@
 import { Relationship } from '../types/ecosystem';
+import { buildExpandedEdges } from './expansionBuilder';
+import { PART1_CROSS_EDGES, PART1_ENTITIES } from './expansion_part1';
+import { PART2_CROSS_EDGES, PART2_ENTITIES } from './expansion_part2';
+import { PART3_CROSS_EDGES, PART3_ENTITIES } from './expansion_part3';
+import { PART4_CROSS_EDGES, PART4_ENTITIES } from './expansion_part4';
+import { EXTRA_CROSS_EDGES } from './expansion_crosslinks';
 
-export const RELATIONSHIPS: Relationship[] = [
+const BASE_RELATIONSHIPS: Relationship[] = [
   // ── STATE, SOVEREIGN HOLDINGS & REGULATORS ──────────────────────────────────
   {
     id: 'e-goi-danantara',
@@ -2093,4 +2099,20 @@ export const RELATIONSHIPS: Relationship[] = [
     verification: 'reported',
     citation: 'Downstreaming industry briefs',
   },
+];
+
+const EXPANDED_RELATIONSHIPS: Relationship[] = buildExpandedEdges(
+  [...PART1_ENTITIES, ...PART2_ENTITIES, ...PART3_ENTITIES, ...PART4_ENTITIES],
+  [
+    ...PART1_CROSS_EDGES,
+    ...PART2_CROSS_EDGES,
+    ...PART3_CROSS_EDGES,
+    ...PART4_CROSS_EDGES,
+    ...EXTRA_CROSS_EDGES,
+  ],
+);
+
+export const RELATIONSHIPS: Relationship[] = [
+  ...BASE_RELATIONSHIPS,
+  ...EXPANDED_RELATIONSHIPS,
 ];

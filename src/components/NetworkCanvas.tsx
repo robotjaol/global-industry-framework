@@ -213,7 +213,7 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
         const usableH = Math.max(300, h - 180);
         const bw = Math.max(120, bounds.maxX - bounds.minX);
         const bh = Math.max(120, bounds.maxY - bounds.minY);
-        const zoom = Math.max(0.28, Math.min(1.65, Math.min(usableW / bw, usableH / bh)));
+        const zoom = Math.max(0.14, Math.min(1.65, Math.min(usableW / bw, usableH / bh)));
         const cx = (bounds.minX + bounds.maxX) / 2;
         const cy = (bounds.minY + bounds.maxY) / 2;
         // Shift world center into visible gap between left & right panels
@@ -294,7 +294,7 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
           requestDrawRef.current();
         },
         zoomOut() {
-          targetCamRef.current.zoom = Math.max(0.24, targetCamRef.current.zoom / 1.28);
+          targetCamRef.current.zoom = Math.max(0.12, targetCamRef.current.zoom / 1.28);
           requestDrawRef.current();
         },
         resetView() {
@@ -515,20 +515,22 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
             ctx.fillText(col.subtitle, col.x, headerY + titlePx + 6);
           }
         } else if (st.layoutMode === 'holdings') {
-          const fontPx = Math.min(18, Math.max(10, 10.5 / Math.max(0.55, cam.zoom)));
+          const fontPx = Math.min(24, Math.max(10, 10.5 / Math.max(0.38, cam.zoom)));
+          const xMin = st.layout.bounds.minX + 60;
+          const xMax = st.layout.bounds.maxX - 60;
           for (const line of st.layout.tierLines) {
             ctx.strokeStyle = 'rgba(241, 241, 237, 0.08)';
             ctx.lineWidth = 1 / cam.zoom;
             ctx.setLineDash([4 / cam.zoom, 6 / cam.zoom]);
             ctx.beginPath();
-            ctx.moveTo(-980, line.y);
-            ctx.lineTo(980, line.y);
+            ctx.moveTo(xMin, line.y);
+            ctx.lineTo(xMax, line.y);
             ctx.stroke();
             ctx.setLineDash([]);
-            ctx.fillStyle = 'rgba(148, 148, 148, 0.7)';
+            ctx.fillStyle = 'rgba(148, 148, 148, 0.72)';
             ctx.font = `400 ${fontPx}px "IBM Plex Mono", monospace`;
             ctx.textAlign = 'left';
-            ctx.fillText(line.label, -960, line.y - 54);
+            ctx.fillText(line.label, xMin, line.y - 68);
           }
         }
 
@@ -591,6 +593,15 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
           needsAnotherFrame = true;
         }
 
+        // Viewport bounds in world coords for culling
+        const halfW = (w / 2) / cam.zoom + 120;
+        const halfH = (h / 2) / cam.zoom + 120;
+        const vMinX = cam.x - halfW;
+        const vMaxX = cam.x + halfW;
+        const vMinY = cam.y - halfH;
+        const vMaxY = cam.y + halfH;
+        const isDense = st.entities.length > 250;
+
         // Draw edges
         const edgeLabelsToDraw: Array<{
           rel: Relationship;
@@ -599,58 +610,88 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
           color: string;
         }> = [];
 
-        for (const r of st.relationships) {
+        for (let ei = 0; ei < st.relationships.length; ei++) {
+          const r = st.relationships[ei];
           const p0 = animPos[r.source];
           const p1 = animPos[r.target];
           if (!p0 || !p1) continue;
 
+          // Viewport cull completely offscreen edges
+          if (
+            Math.max(p0.x, p1.x) < vMinX ||
+            Math.min(p0.x, p1.x) > vMaxX ||
+            Math.max(p0.y, p1.y) < vMinY ||
+            Math.min(p0.y, p1.y) > vMaxY
+          ) {
+            continue;
+          }
+
           const active = isEdgeActive(r);
           const isSelected = r.id === st.selectedEdgeId || r.id === hoverEdge;
+          if (isDense && hasModeFilter && !active && !isSelected) {
+            ctx.strokeStyle = '#5c5c5a';
+            ctx.globalAlpha = 0.045;
+            ctx.lineWidth = 0.5 / Math.max(0.45, cam.zoom);
+            ctx.setLineDash([]);
+            ctx.beginPath();
+            ctx.moveTo(p0.x, p0.y);
+            ctx.lineTo(p1.x, p1.y);
+            ctx.stroke();
+            continue;
+          }
+
           const relColor = RELATION_META[r.type].color;
           const { cx, cy } = quadControl(p0.x, p0.y, p1.x, p1.y, st.layoutMode);
 
           const baseWidth =
             st.layoutMode === 'flow'
-              ? Math.max(0.8, Math.min(7.5, Math.sqrt(r.valueUsdB) * 1.15))
-              : Math.max(0.65, Math.min(3.6, Math.sqrt(r.valueUsdB) * 0.55));
+              ? Math.max(0.65, Math.min(6.0, Math.sqrt(r.valueUsdB) * 0.85))
+              : Math.max(0.55, Math.min(2.9, Math.sqrt(r.valueUsdB) * 0.45));
 
-          ctx.save();
           ctx.beginPath();
           ctx.moveTo(p0.x, p0.y);
           ctx.quadraticCurveTo(cx, cy, p1.x, p1.y);
 
-          if (r.verification === 'reported') {
+          if (r.verification === 'reported' && (!isDense || active || isSelected)) {
             ctx.setLineDash([4.5 / cam.zoom, 4 / cam.zoom]);
+          } else {
+            ctx.setLineDash([]);
           }
 
           if (isSelected) {
             ctx.strokeStyle = '#ffffff';
             ctx.globalAlpha = 0.96;
-            ctx.lineWidth = (baseWidth + 1.4) / Math.max(0.7, cam.zoom);
+            ctx.lineWidth = (baseWidth + 1.5) / Math.max(0.55, cam.zoom);
           } else if (active) {
             ctx.strokeStyle = relColor;
-            ctx.globalAlpha = hasModeFilter ? (st.layoutMode === 'flow' ? 0.62 : 0.85) : st.layoutMode === 'flow' ? 0.34 : 0.38;
-            ctx.lineWidth = baseWidth / Math.max(0.72, cam.zoom * 0.85);
+            ctx.globalAlpha = hasModeFilter
+              ? (st.layoutMode === 'flow' ? 0.65 : 0.88)
+              : isDense
+                ? 0.14
+                : st.layoutMode === 'flow'
+                  ? 0.34
+                  : 0.38;
+            ctx.lineWidth = baseWidth / Math.max(0.5, cam.zoom * 0.85);
           } else {
             ctx.strokeStyle = '#5c5c5a';
-            ctx.globalAlpha = 0.1;
-            ctx.lineWidth = 0.6 / Math.max(0.7, cam.zoom);
+            ctx.globalAlpha = isDense ? 0.05 : 0.1;
+            ctx.lineWidth = 0.5 / Math.max(0.5, cam.zoom);
           }
 
           ctx.stroke();
-          ctx.setLineDash([]);
 
           // Directional arrow & flow pulse dot on active edges when focused
           if ((active && hasModeFilter) || isSelected) {
+            ctx.setLineDash([]);
             const targetEntity = st.entityById.get(r.target);
-            if (targetEntity) {
+            if (targetEntity && (isSelected || activeFocusNode || !isDense || connectedEdges.size <= 40)) {
               const tr = getNodeRadius(targetEntity, st.metrics[targetEntity.id]);
               const dTotal = Math.hypot(p1.x - cx, p1.y - cy) || 1;
-              const tArrow = Math.max(0.55, 1 - (tr + 5) / dTotal);
+              const tArrow = Math.max(0.55, 1 - (tr + 4) / dTotal);
               const tip = quadPoint(tArrow, p0.x, p0.y, cx, cy, p1.x, p1.y);
               const prev = quadPoint(Math.max(0, tArrow - 0.04), p0.x, p0.y, cx, cy, p1.x, p1.y);
               const ang = Math.atan2(tip.y - prev.y, tip.x - prev.x);
-              const aLen = 6 / Math.max(0.75, cam.zoom);
+              const aLen = 5.5 / Math.max(0.65, cam.zoom);
               ctx.fillStyle = isSelected ? '#ffffff' : relColor;
               ctx.globalAlpha = 0.92;
               ctx.beginPath();
@@ -661,35 +702,54 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
               ctx.fill();
             }
 
-            if (shouldAnimatePulses) {
+            if (shouldAnimatePulses && (isSelected || connectedEdges.size <= 45 || st.focusSet)) {
               const pt = quadPoint(pulseTimeRef.current, p0.x, p0.y, cx, cy, p1.x, p1.y);
               ctx.fillStyle = '#ffffff';
               ctx.globalAlpha = 0.95;
               ctx.beginPath();
-              ctx.arc(pt.x, pt.y, 2.2 / Math.max(0.75, cam.zoom), 0, Math.PI * 2);
+              ctx.arc(pt.x, pt.y, 2.2 / Math.max(0.65, cam.zoom), 0, Math.PI * 2);
               ctx.fill();
             }
 
-            // Queue edge value label when focused or hovered (avoid label soup)
+            // Queue edge value label when focused or hovered
             const showEdgeLbl =
               isSelected ||
               (activeFocusNode && (r.source === activeFocusNode || r.target === activeFocusNode)) ||
               (st.focusSet && st.focusSet.edgeIds.has(r.id) && r.valueUsdB >= 2.0);
-            if (showEdgeLbl && cam.zoom >= 0.48) {
+            if (showEdgeLbl && cam.zoom >= 0.35) {
               const mid = quadPoint(0.5, p0.x, p0.y, cx, cy, p1.x, p1.y);
               edgeLabelsToDraw.push({ rel: r, x: mid.x, y: mid.y, color: isSelected ? '#ffffff' : relColor });
             }
           }
+        }
+        ctx.setLineDash([]);
 
-          ctx.restore();
+        // Track edge endpoint highlights so hovering/selecting an edge highlights both PT names
+        const edgeHighlightIds = new Set<string>();
+        if (st.selectedEdgeId) {
+          const selRel = st.relationships.find((r) => r.id === st.selectedEdgeId);
+          if (selRel) {
+            edgeHighlightIds.add(selRel.source);
+            edgeHighlightIds.add(selRel.target);
+          }
+        }
+        if (hoverEdge) {
+          const hovRel = st.relationships.find((r) => r.id === hoverEdge);
+          if (hovRel) {
+            edgeHighlightIds.add(hovRel.source);
+            edgeHighlightIds.add(hovRel.target);
+          }
         }
 
-        // Draw nodes
+        // Draw midpoint edge value badges in world-to-screen coords after restoring transform
+        const cappedEdgeLabels = edgeLabelsToDraw.slice(0, 18);
+
+        // Draw nodes (world space)
         for (const e of st.entities) {
           const p = animPos[e.id];
           if (!p) continue;
           const r = getNodeRadius(e, st.metrics[e.id]);
-          const active = isNodeActive(e);
+          const active = isNodeActive(e) || edgeHighlightIds.has(e.id);
           const isSelected = e.id === st.selectedEntityId;
           const isHovered = e.id === hoverNode;
           const isPinned = st.pinnedIds.has(e.id);
@@ -698,24 +758,36 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
           ctx.save();
           ctx.globalAlpha = active || isSelected || isHovered ? 1 : 0.14;
 
-          // Subtle ring for hubs, case file focus, or pinned nodes
+          // Highlight ring for selected, hovered, connected focus endpoints, or case file focus
           if (isSelected || isHovered) {
             ctx.strokeStyle = isSelected ? '#e8ff00' : '#ffffff';
-            ctx.lineWidth = 2 / Math.max(0.7, cam.zoom);
+            ctx.lineWidth = 2.2 / Math.max(0.4, cam.zoom);
             ctx.beginPath();
-            ctx.arc(p.x, p.y, r + 5 / Math.max(0.8, cam.zoom), 0, Math.PI * 2);
+            ctx.arc(p.x, p.y, r + 5.5 / Math.max(0.4, cam.zoom), 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (activeFocusNode && connectedNodes.has(e.id)) {
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.lineWidth = 1.1 / Math.max(0.4, cam.zoom);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r + 3 / Math.max(0.4, cam.zoom), 0, Math.PI * 2);
+            ctx.stroke();
+          } else if (edgeHighlightIds.has(e.id)) {
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.6 / Math.max(0.4, cam.zoom);
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r + 4 / Math.max(0.4, cam.zoom), 0, Math.PI * 2);
             ctx.stroke();
           } else if (active && st.activeCaseEntityIds && st.activeCaseEntityIds.has(e.id)) {
             ctx.strokeStyle = color;
             ctx.globalAlpha = 0.55;
-            ctx.lineWidth = 1.2 / Math.max(0.7, cam.zoom);
+            ctx.lineWidth = 1.2 / Math.max(0.5, cam.zoom);
             ctx.beginPath();
-            ctx.arc(p.x, p.y, r + 3.5 / Math.max(0.8, cam.zoom), 0, Math.PI * 2);
+            ctx.arc(p.x, p.y, r + 3.5 / Math.max(0.5, cam.zoom), 0, Math.PI * 2);
             ctx.stroke();
             ctx.globalAlpha = 1;
           }
 
-          // Node body shape subtlety: SOE/Gov get crisp outer ring, projects get subtle diamond/square notch
+          // Node body shape subtlety: projects get diamond notch
           if (e.type === 'project') {
             ctx.fillStyle = color;
             ctx.beginPath();
@@ -726,7 +798,7 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
             ctx.closePath();
             ctx.fill();
             ctx.strokeStyle = '#080808';
-            ctx.lineWidth = 1.2 / Math.max(0.7, cam.zoom);
+            ctx.lineWidth = 1.2 / Math.max(0.45, cam.zoom);
             ctx.stroke();
           } else {
             ctx.fillStyle = color;
@@ -734,10 +806,9 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
             ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
             ctx.fill();
             ctx.strokeStyle = '#080808';
-            ctx.lineWidth = 1.2 / Math.max(0.7, cam.zoom);
+            ctx.lineWidth = 1.2 / Math.max(0.45, cam.zoom);
             ctx.stroke();
 
-            // Inner dark dot for controlling families & state regulators
             if (e.type === 'family' || e.type === 'gov') {
               ctx.fillStyle = '#080808';
               ctx.beginPath();
@@ -748,10 +819,10 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
 
           if (isPinned) {
             ctx.strokeStyle = '#e8ff00';
-            ctx.lineWidth = 1 / Math.max(0.7, cam.zoom);
+            ctx.lineWidth = 1 / Math.max(0.5, cam.zoom);
             ctx.setLineDash([2, 2]);
             ctx.beginPath();
-            ctx.arc(p.x, p.y, r + 8 / Math.max(0.8, cam.zoom), 0, Math.PI * 2);
+            ctx.arc(p.x, p.y, r + 8 / Math.max(0.5, cam.zoom), 0, Math.PI * 2);
             ctx.stroke();
             ctx.setLineDash([]);
           }
@@ -759,78 +830,170 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
           ctx.restore();
         }
 
-        // Draw midpoint edge value badges (max 16 to avoid visual clutter)
-        const cappedEdgeLabels = edgeLabelsToDraw.slice(0, 16);
+        ctx.restore();
+
+        // ── SCREEN-SPACE LABELS (always crisp 10–12px regardless of zoom!) ──────
+        const toScreenX = (wx: number) => (wx - cam.x) * cam.zoom + w / 2;
+        const toScreenY = (wy: number) => (wy - cam.y) * cam.zoom + h / 2;
+        const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+
+        const collides = (x1: number, y1: number, x2: number, y2: number, pad = 2) => {
+          for (let i = 0; i < placedBoxes.length; i++) {
+            const b = placedBoxes[i];
+            if (x2 + pad > b.x1 && x1 - pad < b.x2 && y2 + pad > b.y1 && y1 - pad < b.y2) {
+              return true;
+            }
+          }
+          return false;
+        };
+
+        // Screen bounds accounting for open side panels so labels stay clear of HUD
+        const safeMinX = st.leftInset + 8;
+        const safeMaxX = w - st.rightInset - 8;
+        const safeMinY = 64;
+        const safeMaxY = h - 72;
+
+        // Edge value badges in crisp screen space
+        ctx.save();
+        ctx.globalAlpha = 1;
+        ctx.font = '500 9.5px "IBM Plex Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
         for (const el of cappedEdgeLabels) {
+          const sx = toScreenX(el.x);
+          const sy = toScreenY(el.y);
+          if (sx < safeMinX || sx > safeMaxX || sy < safeMinY || sy > safeMaxY) continue;
           const text = el.rel.label;
-          const fontSize = Math.max(8.5, 9.5 / Math.max(0.78, Math.min(1.25, cam.zoom)));
-          ctx.save();
-          ctx.font = `500 ${fontSize}px "IBM Plex Mono", monospace`;
           const tw = ctx.measureText(text).width;
-          const padX = 5 / Math.max(0.8, cam.zoom);
-          const padY = 2.5 / Math.max(0.8, cam.zoom);
-          const bh = fontSize + padY * 2;
-          ctx.fillStyle = 'rgba(8, 8, 8, 0.92)';
-          ctx.fillRect(el.x - tw / 2 - padX, el.y - bh / 2, tw + padX * 2, bh);
+          const bx = sx - tw / 2 - 5;
+          const by = sy - 8;
+          const bw = tw + 10;
+          const bh = 16;
+          if (collides(bx, by, bx + bw, by + bh, 2)) continue;
+          ctx.fillStyle = 'rgba(8, 8, 8, 0.94)';
+          ctx.fillRect(bx, by, bw, bh);
           ctx.strokeStyle = el.color;
-          ctx.lineWidth = 0.75 / Math.max(0.8, cam.zoom);
-          ctx.strokeRect(el.x - tw / 2 - padX, el.y - bh / 2, tw + padX * 2, bh);
+          ctx.lineWidth = 0.85;
+          ctx.strokeRect(bx, by, bw, bh);
           ctx.fillStyle = '#f1f1ed';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(text, el.x, el.y + 0.5 / cam.zoom);
-          ctx.restore();
+          ctx.fillText(text, sx, sy + 0.5);
+          placedBoxes.push({ x1: bx, y1: by, x2: bx + bw, y2: by + bh });
         }
 
-        // Draw entity labels
+        // Gather candidate entity labels with strict priority ordering:
+        // 4 = selected, 3 = hovered, 2 = connected/edge-endpoint/focus, 1 = key/case/highlighted, 0 = all
+        const candidates: Array<{ entity: Entity; priority: number; degree: number; sx: number; sy: number; sr: number }> = [];
         for (const e of st.entities) {
           const p = animPos[e.id];
           if (!p) continue;
-          const r = getNodeRadius(e, st.metrics[e.id]);
+          const sx = toScreenX(p.x);
+          const sy = toScreenY(p.y);
+          if (sx < safeMinX - 40 || sx > safeMaxX + 40 || sy < safeMinY - 20 || sy > safeMaxY + 20) continue;
+
           const isSelected = e.id === st.selectedEntityId;
           const isHovered = e.id === hoverNode;
+          const isEdgeEnd = edgeHighlightIds.has(e.id);
           const isConnected = activeFocusNode ? connectedNodes.has(e.id) : false;
           const isInCase = st.activeCaseEntityIds ? st.activeCaseEntityIds.has(e.id) : false;
           const isInFocus = st.focusSet ? st.focusSet.nodeIds.has(e.id) : false;
           const isKey = st.keyEntityIds.has(e.id);
 
-          let show = false;
-          if (isSelected || isHovered || isConnected || isInFocus) {
-            show = true;
-          } else if (st.labelMode === 'all') {
-            show = isNodeActive(e) && cam.zoom >= 0.36;
+          let priority = -1;
+          if (isSelected) priority = 4;
+          else if (isHovered) priority = 3;
+          else if (isEdgeEnd || isConnected || isInFocus) priority = 2;
+          else if (st.labelMode === 'all') {
+            if (isNodeActive(e)) priority = 0;
           } else if (st.labelMode === 'key') {
-            show = isKey || isInCase || (st.highlightedType ? e.type === st.highlightedType : false);
-          } else {
-            // 'off' mode: crisp void constellation, show only active case file hubs if isolated
-            show = false;
+            if (isKey || isInCase) priority = 1;
+            else if (st.highlightedType && e.type === st.highlightedType && cam.zoom >= 0.4) priority = 0;
           }
 
-          if (!show) continue;
+          if (priority < 0) continue;
+          const sr = getNodeRadius(e, st.metrics[e.id]) * cam.zoom;
+          candidates.push({ entity: e, priority, degree: st.metrics[e.id]?.degree ?? 0, sx, sy, sr });
+        }
 
-          const label = e.shortName ?? e.name;
-          const fs =
-            isSelected || isHovered
-              ? 12 / Math.max(0.82, Math.min(1.2, cam.zoom))
-              : isKey
-                ? 10.5 / Math.max(0.8, Math.min(1.25, cam.zoom))
-                : 9.5 / Math.max(0.78, Math.min(1.25, cam.zoom));
+        // Highest priority first, then most connected hubs first
+        candidates.sort((a, b) => (b.priority - a.priority) || (b.degree - a.degree));
 
-          ctx.save();
-          ctx.font = `${isSelected || isHovered || isKey ? 500 : 400} ${fs}px "Hanken Grotesk", sans-serif`;
+        const maxLabels = activeFocusNode || st.focusSet || st.selectedEdgeId ? 90 : st.labelMode === 'all' ? 75 : 42;
+        let drawnCount = 0;
+
+        for (const item of candidates) {
+          const { entity: e, priority, sx, sy, sr } = item;
+          const isPrimary = priority >= 3; // selected or hovered
+          const isConnectedHighlight = priority === 2;
+
+          // Always draw selected & hovered; cap secondary labels cleanly
+          if (!isPrimary && drawnCount >= maxLabels) continue;
+
+          const label = isPrimary ? e.name : (e.shortName ?? e.name);
+          const fontSize = isPrimary ? 12 : isConnectedHighlight ? 10.5 : 10;
+          const fontWeight = isPrimary ? 600 : isConnectedHighlight ? 500 : 400;
+          ctx.font = `${fontWeight} ${fontSize}px "Hanken Grotesk", sans-serif`;
+
+          const tw = ctx.measureText(label).width;
+          const padX = isPrimary ? 7 : 4.5;
+          const padY = isPrimary ? 3.5 : 2;
+          const bh = fontSize + padY * 2;
+          const bw = tw + padX * 2;
+
+          // Try below dot first, then above dot, then right, then left (helps connected hubs pack cleanly)
+          const gap = Math.max(4, sr + 5);
+          const positions = isPrimary
+            ? [
+                { cx: sx, cy: sy + gap + bh / 2 },
+                { cx: sx, cy: sy - gap - bh / 2 },
+              ]
+            : [
+                { cx: sx, cy: sy + gap + bh / 2 },
+                { cx: sx, cy: sy - gap - bh / 2 },
+                { cx: sx + gap + bw / 2, cy: sy },
+                { cx: sx - gap - bw / 2, cy: sy },
+              ];
+
+          let chosen: { cx: number; cy: number; x1: number; y1: number; x2: number; y2: number } | null = null;
+          for (const pos of positions) {
+            const x1 = Math.max(safeMinX, Math.min(safeMaxX - bw, pos.cx - bw / 2));
+            const y1 = Math.max(safeMinY, Math.min(safeMaxY - bh, pos.cy - bh / 2));
+            const x2 = x1 + bw;
+            const y2 = y1 + bh;
+            if (isPrimary || !collides(x1, y1, x2, y2, isConnectedHighlight ? 1 : 3)) {
+              chosen = { cx: x1 + bw / 2, cy: y1 + bh / 2, x1, y1, x2, y2 };
+              break;
+            }
+          }
+
+          if (!chosen) continue;
+
+          // Draw dark crisp backing plate so white text stands out cleanly over dots and lines
+          if (isPrimary) {
+            ctx.fillStyle = 'rgba(8, 8, 8, 0.96)';
+            ctx.fillRect(chosen.x1, chosen.y1, bw, bh);
+            ctx.strokeStyle = priority === 4 ? '#e8ff00' : '#ffffff';
+            ctx.lineWidth = 1.1;
+            ctx.strokeRect(chosen.x1, chosen.y1, bw, bh);
+            ctx.fillStyle = priority === 4 ? '#e8ff00' : '#ffffff';
+          } else if (isConnectedHighlight) {
+            ctx.fillStyle = 'rgba(8, 8, 8, 0.90)';
+            ctx.fillRect(chosen.x1, chosen.y1, bw, bh);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+            ctx.lineWidth = 0.75;
+            ctx.strokeRect(chosen.x1, chosen.y1, bw, bh);
+            ctx.fillStyle = '#ffffff';
+          } else {
+            ctx.fillStyle = 'rgba(8, 8, 8, 0.78)';
+            ctx.fillRect(chosen.x1, chosen.y1, bw, bh);
+            ctx.fillStyle = priority === 1 ? '#f1f1ed' : '#c9c9c3';
+          }
+
           ctx.textAlign = 'center';
-          ctx.textBaseline = 'top';
-          const ty = p.y + r + 5 / Math.max(0.8, cam.zoom);
+          ctx.textBaseline = 'middle';
+          ctx.fillText(label, chosen.cx, chosen.cy + 0.5);
 
-          // Crisp dark outline stroke for zero-clutter legibility over wires
-          ctx.lineWidth = 3.2 / Math.max(0.75, cam.zoom);
-          ctx.strokeStyle = 'rgba(8, 8, 8, 0.94)';
-          ctx.lineJoin = 'round';
-          ctx.strokeText(label, p.x, ty);
-
-          ctx.fillStyle = isSelected ? '#e8ff00' : isHovered ? '#ffffff' : isKey ? '#f1f1ed' : '#c9c9c3';
-          ctx.fillText(label, p.x, ty);
-          ctx.restore();
+          placedBoxes.push({ x1: chosen.x1, y1: chosen.y1, x2: chosen.x2, y2: chosen.y2 });
+          drawnCount += 1;
         }
 
         ctx.restore();
@@ -870,7 +1033,7 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
           const e = st.entities[i];
           const p = animPos[e.id];
           if (!p) continue;
-          const r = getNodeRadius(e, st.metrics[e.id]) + 6 / Math.max(0.6, camRef.current.zoom);
+          const r = getNodeRadius(e, st.metrics[e.id]) + 6 / Math.max(0.25, camRef.current.zoom);
           const d = Math.hypot(wx - p.x, wy - p.y);
           if (d <= r && d < bestDist) {
             bestDist = d;
@@ -887,7 +1050,7 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
         const { x: wx, y: wy } = screenToWorld(sx, sy);
         const st = stateRef.current;
         const animPos = animPositionsRef.current;
-        const threshold = 9 / Math.max(0.55, camRef.current.zoom);
+        const threshold = 9 / Math.max(0.3, camRef.current.zoom);
         let bestId: string | null = null;
         let bestDist = threshold;
 
@@ -895,6 +1058,15 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
           const p0 = animPos[r.source];
           const p1 = animPos[r.target];
           if (!p0 || !p1) continue;
+          const pad = threshold + 40;
+          if (
+            wx < Math.min(p0.x, p1.x) - pad ||
+            wx > Math.max(p0.x, p1.x) + pad ||
+            wy < Math.min(p0.y, p1.y) - pad ||
+            wy > Math.max(p0.y, p1.y) + pad
+          ) {
+            continue;
+          }
           const { cx, cy } = quadControl(p0.x, p0.y, p1.x, p1.y, st.layoutMode);
           const d = pointToQuadDist(wx, wy, p0.x, p0.y, cx, cy, p1.x, p1.y);
           if (d < bestDist) {
@@ -1020,7 +1192,7 @@ export const NetworkCanvas = React.forwardRef<NetworkCanvasHandle, NetworkCanvas
       const before = screenToWorld(sx, sy);
 
       const factor = Math.exp(-e.deltaY * 0.00115);
-      const nextZoom = Math.max(0.24, Math.min(3.6, targetCamRef.current.zoom * factor));
+      const nextZoom = Math.max(0.14, Math.min(3.6, targetCamRef.current.zoom * factor));
       const { w, h } = sizeRef.current;
       targetCamRef.current = {
         zoom: nextZoom,

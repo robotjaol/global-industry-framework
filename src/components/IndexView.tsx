@@ -41,6 +41,8 @@ export const IndexView: React.FC<IndexViewProps> = ({
     key: 'valueUsdB',
     dir: 'desc',
   });
+  const [page, setPage] = useState(1);
+  const PAGE_SIZE = 60;
 
   const byId = useMemo(() => new Map(entities.map((e) => [e.id, e])), [entities]);
 
@@ -93,12 +95,21 @@ export const IndexView: React.FC<IndexViewProps> = ({
   }, [relationships, query, relFilter, rSort, byId]);
 
   const toggleESort = (key: EntitySortKey) => {
+    setPage(1);
     setESort((prev) => ({ key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }));
   };
 
   const toggleRSort = (key: EdgeSortKey) => {
+    setPage(1);
     setRSort((prev) => ({ key, dir: prev.key === key && prev.dir === 'desc' ? 'asc' : 'desc' }));
   };
+
+  const activeTotal = subTab === 'entities' ? filteredEntities.length : filteredLinks.length;
+  const totalPages = Math.max(1, Math.ceil(activeTotal / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const pageStart = (safePage - 1) * PAGE_SIZE;
+  const pagedEntities = filteredEntities.slice(pageStart, pageStart + PAGE_SIZE);
+  const pagedLinks = filteredLinks.slice(pageStart, pageStart + PAGE_SIZE);
 
   const handleExportCsv = () => {
     let csv = '';
@@ -189,7 +200,10 @@ export const IndexView: React.FC<IndexViewProps> = ({
             <button
               type="button"
               aria-pressed={subTab === 'entities'}
-              onClick={() => setSubTab('entities')}
+              onClick={() => {
+                setSubTab('entities');
+                setPage(1);
+              }}
               className={`px-4 py-2 font-mono-tabular text-[11px] tracking-[0.1em] cursor-pointer transition-colors ${
                 subTab === 'entities'
                   ? 'bg-[#e8ff00] text-[#080808] font-semibold'
@@ -201,7 +215,10 @@ export const IndexView: React.FC<IndexViewProps> = ({
             <button
               type="button"
               aria-pressed={subTab === 'links'}
-              onClick={() => setSubTab('links')}
+              onClick={() => {
+                setSubTab('links');
+                setPage(1);
+              }}
               className={`px-4 py-2 font-mono-tabular text-[11px] tracking-[0.1em] cursor-pointer transition-colors ${
                 subTab === 'links'
                   ? 'bg-[#e8ff00] text-[#080808] font-semibold'
@@ -218,7 +235,10 @@ export const IndexView: React.FC<IndexViewProps> = ({
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setPage(1);
+                }}
                 placeholder="Filter table..."
                 aria-label="Filter index table"
                 className="bg-transparent text-[12px] font-mono-tabular text-[#f1f1ed] placeholder:text-[#5c5c5a] outline-none w-44 md:w-56"
@@ -228,7 +248,10 @@ export const IndexView: React.FC<IndexViewProps> = ({
             {subTab === 'entities' ? (
               <select
                 value={typeFilter}
-                onChange={(e) => setTypeFilter(e.target.value as 'all' | EntityType)}
+                onChange={(e) => {
+                  setTypeFilter(e.target.value as 'all' | EntityType);
+                  setPage(1);
+                }}
                 aria-label="Filter by entity type"
                 className="h-9 px-3 border border-[#2c2c2a] bg-[#0e0e0d] text-[#f1f1ed] font-mono-tabular text-[11px] outline-none cursor-pointer"
               >
@@ -242,7 +265,10 @@ export const IndexView: React.FC<IndexViewProps> = ({
             ) : (
               <select
                 value={relFilter}
-                onChange={(e) => setRelFilter(e.target.value as 'all' | RelationType)}
+                onChange={(e) => {
+                  setRelFilter(e.target.value as 'all' | RelationType);
+                  setPage(1);
+                }}
                 aria-label="Filter by relationship type"
                 className="h-9 px-3 border border-[#2c2c2a] bg-[#0e0e0d] text-[#f1f1ed] font-mono-tabular text-[11px] outline-none cursor-pointer"
               >
@@ -304,7 +330,7 @@ export const IndexView: React.FC<IndexViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredEntities.map((e) => {
+                  pagedEntities.map((e) => {
                     const meta = ENTITY_META[e.type];
                     const m = metrics[e.id];
                     return (
@@ -315,9 +341,9 @@ export const IndexView: React.FC<IndexViewProps> = ({
                       >
                         <td className="py-2.5 px-4">
                           <div className="font-medium text-[#f1f1ed]">{e.name}</div>
-                          {e.ticker && (
-                            <span className="font-mono-tabular text-[10px] text-[#7c7c78]">{e.ticker}</span>
-                          )}
+                          <div className="font-mono-tabular text-[10px] text-[#7c7c78]">
+                            {e.ticker ? `${e.ticker} · ` : ''}{e.roleTag ?? meta.label}
+                          </div>
                         </td>
                         <td className="py-2.5 px-3 font-mono-tabular text-[11px]" style={{ color: meta.color }}>
                           {meta.label}
@@ -379,7 +405,7 @@ export const IndexView: React.FC<IndexViewProps> = ({
                     </td>
                   </tr>
                 ) : (
-                  filteredLinks.map((r) => {
+                  pagedLinks.map((r) => {
                     const rMeta = RELATION_META[r.type];
                     return (
                       <tr
@@ -411,6 +437,36 @@ export const IndexView: React.FC<IndexViewProps> = ({
             </table>
           )}
         </div>
+
+        {/* Pagination bar */}
+        {activeTotal > PAGE_SIZE && (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-1 font-mono-tabular text-[11px] text-[#949494]">
+            <span>
+              SHOWING {pageStart + 1}–{Math.min(pageStart + PAGE_SIZE, activeTotal)} OF {activeTotal}
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={safePage <= 1}
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                className="px-3 py-1.5 border border-[#2c2c2a] text-[#f1f1ed] disabled:opacity-35 hover:border-[#e8ff00] cursor-pointer disabled:cursor-default"
+              >
+                PREV
+              </button>
+              <span className="px-2 text-[#f1f1ed]">
+                {safePage} / {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={safePage >= totalPages}
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                className="px-3 py-1.5 border border-[#2c2c2a] text-[#f1f1ed] disabled:opacity-35 hover:border-[#e8ff00] cursor-pointer disabled:cursor-default"
+              >
+                NEXT
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     </main>
   );

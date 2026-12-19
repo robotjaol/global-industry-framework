@@ -1,6 +1,11 @@
 import { Entity } from '../types/ecosystem';
+import { buildExpandedEntities } from './expansionBuilder';
+import { PART1_ENTITIES } from './expansion_part1';
+import { PART2_ENTITIES } from './expansion_part2';
+import { PART3_ENTITIES } from './expansion_part3';
+import { PART4_ENTITIES } from './expansion_part4';
 
-export const ENTITIES: Entity[] = [
+const BASE_ENTITIES: Entity[] = [
   // ── STATE & REGULATORS ──────────────────────────────────────────────────────
   {
     id: 'goi',
@@ -1999,3 +2004,12 @@ export const ENTITIES: Entity[] = [
     sourceNote: 'Dealogic & Bloomberg league tables',
   },
 ];
+
+const EXPANDED_ENTITIES: Entity[] = buildExpandedEntities([
+  ...PART1_ENTITIES,
+  ...PART2_ENTITIES,
+  ...PART3_ENTITIES,
+  ...PART4_ENTITIES,
+]);
+
+export const ENTITIES: Entity[] = [...BASE_ENTITIES, ...EXPANDED_ENTITIES];

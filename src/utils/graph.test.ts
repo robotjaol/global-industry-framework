@@ -106,3 +106,14 @@ test('formatUsdB renders clean tabular units', () => {
   assert.equal(formatUsdB(124.5), '$124.5B');
   assert.equal(formatUsdB(1500), '$1.50T');
 });
+
+test('ecosystem meets 1,000+ unique entity scale with zero orphans and 14+ case files', () => {
+  assert.ok(ENTITIES.length >= 1000, `Expected >= 1000 entities, got ${ENTITIES.length}`);
+  assert.ok(RELATIONSHIPS.length >= 1400, `Expected >= 1400 links, got ${RELATIONSHIPS.length}`);
+  assert.ok(CASE_FILES.length >= 14, `Expected >= 14 case files, got ${CASE_FILES.length}`);
+
+  const metrics = computeEntityMetrics(ENTITIES, RELATIONSHIPS);
+  const orphans = ENTITIES.filter((e) => (metrics[e.id]?.degree ?? 0) === 0);
+  assert.equal(orphans.length, 0, `Found orphan entities: ${orphans.map((o) => o.id).join(', ')}`);
+});
+

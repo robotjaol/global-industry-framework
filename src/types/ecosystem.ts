@@ -55,6 +55,7 @@ export interface Entity {
   summary: string;
   /** Hierarchy tier for Holdings / Flow views (0=Capital/State/Foreign, 1=Holdings/Conglomerates, 2=Operating Subs, 3=Projects/Contractors/Suppliers) */
   tier: 0 | 1 | 2 | 3;
+  roleTag?: string;
   keyFacts: string[];
   sourceNote: string;
 }

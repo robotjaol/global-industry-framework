@@ -27,9 +27,19 @@ import { LeftRail } from './components/LeftRail';
 import { RightPanel } from './components/RightPanel';
 import { BottomHud } from './components/BottomHud';
 import { CaseFilePaper } from './components/CaseFilePaper';
+import { EntityDossierPaper } from './components/EntityDossierPaper';
 import { IndexView } from './components/IndexView';
 import { SectorsView } from './components/SectorsView';
 import { AboutView } from './components/AboutView';
+import {
+  isSoundEnabled,
+  playNodeClick,
+  playPageTurn,
+  playPaperClose,
+  playPaperOpen,
+  playStampThud,
+  setSoundEnabled,
+} from './utils/soundFx';
 
 const STORAGE_BOOKMARKS = 'kapital_id_bookmarks_v1';
 const STORAGE_PINS = 'kapital_id_pins_v1';
@@ -65,6 +75,8 @@ export default function App() {
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   const [activeCaseId, setActiveCaseId] = useState<string | null>(null);
   const [paperOpen, setPaperOpen] = useState(false);
+  const [entityPaperOpen, setEntityPaperOpen] = useState(false);
+  const [soundEnabled, setSoundEnabledState] = useState<boolean>(() => isSoundEnabled());
 
   // Filters
   const [highlightedType, setHighlightedType] = useState<EntityType | null>(null);
@@ -186,6 +198,7 @@ export default function App() {
     (id: string | null) => {
       setSelectedEntityId(id);
       if (id) {
+        playNodeClick();
         setSelectedEdgeId(null);
         setRightOpen(true);
         if (focusMode !== 'none' && focusAnchorId !== id) {
@@ -196,6 +209,7 @@ export default function App() {
           canvasRef.current?.focusEntity(id);
         }, 40);
       } else {
+        setEntityPaperOpen(false);
         setFocusMode('none');
         setFocusAnchorId(null);
       }
@@ -206,7 +220,9 @@ export default function App() {
   const handleSelectEdge = useCallback((id: string | null) => {
     setSelectedEdgeId(id);
     if (id) {
+      playNodeClick();
       setSelectedEntityId(null);
+      setEntityPaperOpen(false);
       setRightOpen(true);
     }
   }, []);
@@ -216,9 +232,11 @@ export default function App() {
       setActiveCaseId(id);
       setSelectedEntityId(null);
       setSelectedEdgeId(null);
+      setEntityPaperOpen(false);
       setFocusMode('none');
       setFocusAnchorId(null);
       if (id) {
+        playNodeClick();
         setHighlightedType(null);
         setRightOpen(true);
         const cf = CASE_FILES.find((c) => c.id === id);
@@ -229,6 +247,7 @@ export default function App() {
           }, 60);
         }
       } else {
+        setPaperOpen(false);
         window.setTimeout(() => {
           canvasRef.current?.resetView();
         }, 60);
@@ -238,6 +257,9 @@ export default function App() {
   );
 
   const handleJumpToEntityFromView = useCallback((id: string) => {
+    playNodeClick();
+    setPaperOpen(false);
+    setEntityPaperOpen(false);
     setView('map');
     setOriginFilter('all');
     setSelectedEdgeId(null);
@@ -249,6 +271,9 @@ export default function App() {
   }, []);
 
   const handleJumpToEdgeFromView = useCallback((id: string) => {
+    playNodeClick();
+    setPaperOpen(false);
+    setEntityPaperOpen(false);
     setView('map');
     setSelectedEntityId(null);
     setSelectedEdgeId(id);
@@ -256,11 +281,13 @@ export default function App() {
   }, []);
 
   const handleResetHome = useCallback(() => {
+    playPageTurn();
     setView('map');
     setSelectedEntityId(null);
     setSelectedEdgeId(null);
     setActiveCaseId(null);
     setPaperOpen(false);
+    setEntityPaperOpen(false);
     setFocusMode('none');
     setFocusAnchorId(null);
     setHighlightedType(null);
@@ -269,6 +296,27 @@ export default function App() {
     setVerificationFilter('all');
     setMinValueUsdB(0);
     window.setTimeout(() => canvasRef.current?.resetView(), 40);
+  }, []);
+
+  const handleToggleSound = useCallback(() => {
+    setSoundEnabledState((prev) => {
+      const next = !prev;
+      setSoundEnabled(next);
+      if (next) playPageTurn();
+      return next;
+    });
+  }, []);
+
+  const handleOpenCasePaper = useCallback(() => {
+    setEntityPaperOpen(false);
+    setPaperOpen(true);
+    playPaperOpen();
+  }, []);
+
+  const handleOpenEntityPaper = useCallback(() => {
+    setPaperOpen(false);
+    setEntityPaperOpen(true);
+    playPaperOpen();
   }, []);
 
   const handleToggleType = useCallback((type: EntityType) => {
@@ -322,7 +370,11 @@ export default function App() {
       else if (e.key === '5') setLayoutMode('holdings');
       else if (e.key.toLowerCase() === 'r') canvasRef.current?.resetView();
       else if (e.key === 'Escape') {
-        if (paperOpen) {
+        if (entityPaperOpen) {
+          playPaperClose();
+          setEntityPaperOpen(false);
+        } else if (paperOpen) {
+          playPaperClose();
           setPaperOpen(false);
         } else if (selectedEntityId || selectedEdgeId) {
           setSelectedEntityId(null);
@@ -334,7 +386,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [paperOpen, selectedEntityId, selectedEdgeId]);
+  }, [entityPaperOpen, paperOpen, selectedEntityId, selectedEdgeId]);
 
   const leftInset = !isMobile && leftOpen ? 248 : 0;
   const rightInset = !isMobile && rightOpen ? 372 : 0;
@@ -371,6 +423,7 @@ export default function App() {
       <TopBar
         view={view}
         onChangeView={(next) => {
+          playPageTurn();
           setView(next);
           if (next === 'map') {
             window.setTimeout(() => canvasRef.current?.resetView(), 40);
@@ -379,6 +432,8 @@ export default function App() {
         entities={ENTITIES}
         onSelectEntity={handleJumpToEntityFromView}
         onResetHome={handleResetHome}
+        soundEnabled={soundEnabled}
+        onToggleSound={handleToggleSound}
       />
 
       {/* Map view overlays */}
@@ -390,7 +445,7 @@ export default function App() {
             caseFiles={CASE_FILES}
             activeCaseId={activeCaseId}
             onSelectCase={handleSelectCase}
-            onOpenPaper={() => setPaperOpen(true)}
+            onOpenPaper={handleOpenCasePaper}
             entityTypeCounts={entityTypeCounts}
             highlightedType={highlightedType}
             onToggleType={handleToggleType}
@@ -429,9 +484,11 @@ export default function App() {
             isBookmarked={selectedEntityId ? bookmarkedIds.has(selectedEntityId) : false}
             onSelectEntity={handleSelectEntity}
             onSelectEdge={handleSelectEdge}
-            onOpenPaper={() => setPaperOpen(true)}
+            onOpenPaper={handleOpenCasePaper}
+            onOpenEntityPaper={handleOpenEntityPaper}
             onToggleEgoFocus={() => {
               if (!selectedEntityId) return;
+              playStampThud();
               if (focusMode === 'ego' && focusAnchorId === selectedEntityId) {
                 setFocusMode('none');
                 setFocusAnchorId(null);
@@ -442,6 +499,7 @@ export default function App() {
             }}
             onTraceFlow={() => {
               if (!selectedEntityId) return;
+              playStampThud();
               const nextMode =
                 focusMode === 'trace' && focusAnchorId === selectedEntityId ? 'none' : 'trace';
               setFocusMode(nextMode);
@@ -456,6 +514,7 @@ export default function App() {
             onClearSelection={() => {
               setSelectedEntityId(null);
               setSelectedEdgeId(null);
+              setEntityPaperOpen(false);
               setFocusMode('none');
               setFocusAnchorId(null);
             }}
@@ -463,7 +522,10 @@ export default function App() {
 
           <BottomHud
             layoutMode={layoutMode}
-            onChangeLayout={setLayoutMode}
+            onChangeLayout={(mode) => {
+              playStampThud();
+              setLayoutMode(mode);
+            }}
             labelMode={labelMode}
             onChangeLabelMode={setLabelMode}
             camera={camera}
@@ -508,7 +570,24 @@ export default function App() {
         <CaseFilePaper
           caseFile={activeCase}
           entities={ENTITIES}
-          onClose={() => setPaperOpen(false)}
+          onClose={() => {
+            playPaperClose();
+            setPaperOpen(false);
+          }}
+          onSelectEntity={handleJumpToEntityFromView}
+        />
+      )}
+
+      {/* Archival cream paper company dossier drawer */}
+      {entityPaperOpen && selectedEntity && (
+        <EntityDossierPaper
+          entity={selectedEntity}
+          entities={ENTITIES}
+          relationships={RELATIONSHIPS}
+          onClose={() => {
+            playPaperClose();
+            setEntityPaperOpen(false);
+          }}
           onSelectEntity={handleJumpToEntityFromView}
         />
       )}

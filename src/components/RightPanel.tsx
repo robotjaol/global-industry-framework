@@ -4,6 +4,8 @@ import {
   Bookmark,
   ChevronRight,
   Crosshair,
+  ExternalLink,
+  FileText,
   GitBranch,
   Pin,
   X,
@@ -21,6 +23,8 @@ import {
   HeadlineSegment,
   formatUsdB,
 } from '../utils/graphAnalytics';
+import { CompanyLogo } from './CompanyLogo';
+import { getTradingViewInfo } from '../utils/tradingView';
 
 interface RightPanelProps {
   open: boolean;
@@ -40,6 +44,7 @@ interface RightPanelProps {
   onSelectEntity: (id: string | null) => void;
   onSelectEdge: (id: string | null) => void;
   onOpenPaper: () => void;
+  onOpenEntityPaper: () => void;
   onToggleEgoFocus: () => void;
   onTraceFlow: () => void;
   onTogglePin: (id: string) => void;
@@ -65,6 +70,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
   onSelectEntity,
   onSelectEdge,
   onOpenPaper,
+  onOpenEntityPaper,
   onToggleEgoFocus,
   onTraceFlow,
   onTogglePin,
@@ -207,6 +213,8 @@ export const RightPanel: React.FC<RightPanelProps> = ({
 
     const maxFlow = Math.max(m.inFlowUsdB, m.outFlowUsdB, 1);
 
+    const tv = getTradingViewInfo(entity);
+
     return (
       <div className="flex flex-col gap-5">
         {/* Header bar */}
@@ -225,16 +233,52 @@ export const RightPanel: React.FC<RightPanelProps> = ({
           </button>
         </div>
 
-        {/* Name & metadata */}
+        {/* Name, Logo & metadata */}
         <div>
-          <h2 className="text-[26px] font-normal leading-[1.12] tracking-[-0.015em] text-[#f1f1ed]">
-            {entity.name}
-          </h2>
-          <div className="font-mono-tabular text-[10.5px] text-[#949494] mt-2">
-            {entity.country} · {entity.hq}
-            {entity.ticker ? ` · ${entity.ticker}` : ''} · {sector.short}
+          <div className="flex items-start gap-3">
+            <CompanyLogo entity={entity} size="md" tone="dark" />
+            <div className="min-w-0 flex-1">
+              <h2 className="text-[22px] font-normal leading-[1.12] tracking-[-0.015em] text-[#f1f1ed] break-words">
+                {entity.name}
+              </h2>
+              <div className="font-mono-tabular text-[10px] text-[#949494] mt-1.5">
+                {entity.country} · {entity.hq}
+                {entity.ticker ? ` · ${entity.ticker}` : ''} · {sector.short}
+              </div>
+            </div>
           </div>
-          <p className="text-[13px] leading-relaxed text-[#c9c9c3] mt-3">{entity.summary}</p>
+          {entity.roleTag && (
+            <div className="mt-2.5 font-mono-tabular text-[9.5px] tracking-[0.12em] text-[#e8ff00]/90">
+              ROLE / {entity.roleTag.toUpperCase()}
+            </div>
+          )}
+          <p className="text-[13px] leading-relaxed text-[#c9c9c3] mt-2.5">{entity.summary}</p>
+        </div>
+
+        {/* Archival dossier & TradingView CTA */}
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={onOpenEntityPaper}
+            className="w-full py-2.5 px-3.5 bg-[#ecebe4] text-[#141412] hover:bg-white font-mono-tabular text-[10.5px] font-semibold tracking-[0.08em] flex items-center justify-between cursor-pointer transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <FileText className="w-3.5 h-3.5" />
+              <span>OPEN COMPANY DOSSIER</span>
+            </span>
+            <ArrowRight className="w-3.5 h-3.5" />
+          </button>
+          {tv && (
+            <a
+              href={tv.symbolUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full py-1.5 px-3 border border-[#2c2c2a] text-[#b6b6b0] hover:border-[#e8ff00] hover:text-[#e8ff00] font-mono-tabular text-[10px] tracking-[0.08em] flex items-center justify-between transition-colors"
+            >
+              <span>TRADINGVIEW · {tv.symbol}</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          )}
         </div>
 
         {/* Quick actions */}
@@ -634,10 +678,7 @@ export const RightPanel: React.FC<RightPanelProps> = ({
                 className="py-2 flex items-center justify-between gap-2 text-left group cursor-pointer"
               >
                 <span className="flex items-center gap-2 min-w-0">
-                  <span
-                    className="w-2 h-2 rounded-full shrink-0"
-                    style={{ backgroundColor: meta.color }}
-                  />
+                  <CompanyLogo entity={entity} size="sm" tone="dark" />
                   <span className="text-[12.5px] text-[#e2e2da] group-hover:text-[#e8ff00] truncate transition-colors">
                     {entity.shortName ?? entity.name}
                   </span>
