@@ -1,0 +1,6 @@
+{
+  "name": "KAPITAL.ID — Robotjaol",
+  "description": "An interactive network graph mapping national, state-owned, and international companies operating in Indonesia—revealing ownership structures, supply chains, subsidiaries, contracts, and capital flows.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

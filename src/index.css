@@ -1,0 +1,124 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Hanken Grotesk", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root {
+  --bg: #080808;
+  --panel: #0e0e0d;
+  --fg: #f1f1ed;
+  --fg2: #949494;
+  --fg3: #5c5c5a;
+  --line: #343434;
+  --rule: #1f1f1e;
+  --signal: #e8ff00;
+
+  /* Entity type colors (matched to reference palette) */
+  --c-company: #e8ff00;      /* National conglomerates / listed corps */
+  --c-soe: #4f9dff;          /* State-Owned Enterprises (BUMN) */
+  --c-foreign: #b48cff;      /* International / foreign multinationals */
+  --c-fund: #ff5c2b;         /* Sovereign funds, banks, asset managers */
+  --c-contractor: #e5322d;   /* EPC contractors, smelters & suppliers */
+  --c-project: #e2e2da;      /* Flagship projects, JVs & contracts */
+  --c-family: #a7d8e0;       /* Controlling families & founders */
+  --c-gov: #6fd38a;          /* Ministries, regulators & industry bodies */
+
+  /* Relationship flow colors */
+  --f-own: #ff5c2b;          /* Ownership / equity stake */
+  --f-subsidiary: #4f9dff;   /* Subsidiary / parent group */
+  --f-supply: #e5322d;       /* Supply chain / procurement */
+  --f-contract: #e8ff00;     /* EPC contract / project award */
+  --f-capital: #ffc93c;      /* Capital flow / financing / dividends */
+  --f-partner: #6fd38a;      /* Joint venture / partnership */
+  --f-control: #a7d8e0;      /* Family / board / state control */
+
+  /* Archival dossier paper mode */
+  --paper: #ecebe4;
+  --ink: #141412;
+  --ink2: #5d5b54;
+  --red: #c8102e;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  overflow: hidden;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Crisp custom scrollbars matching dark archival UI */
+.scroll-quiet {
+  scrollbar-width: thin;
+  scrollbar-color: #2c2c2a transparent;
+}
+.scroll-quiet::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+.scroll-quiet::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-quiet::-webkit-scrollbar-thumb {
+  background: #2c2c2a;
+}
+.scroll-quiet::-webkit-scrollbar-thumb:hover {
+  background: #444440;
+}
+
+/* Paper dossier scrollbar */
+.scroll-paper {
+  scrollbar-width: thin;
+  scrollbar-color: #b8b5aa transparent;
+}
+.scroll-paper::-webkit-scrollbar {
+  width: 6px;
+}
+.scroll-paper::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scroll-paper::-webkit-scrollbar-thumb {
+  background: #b8b5aa;
+}
+
+/* Subtle archival grain for the pull-out paper sheet */
+.paper-sheet {
+  background-color: var(--paper);
+  background-image:
+    radial-gradient(rgba(20, 20, 18, 0.03) 1px, transparent 0),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(20, 20, 18, 0.02) 100%);
+  background-size: 18px 18px, 100% 100%;
+  color: var(--ink);
+}
+
+/* Subtle crosshair grid background behind canvas */
+.graph-backdrop {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(rgba(241, 241, 237, 0.055) 1px, transparent 0);
+  background-size: 40px 40px;
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Focus accessibility */
+:focus-visible {
+  outline: 1px solid var(--signal);
+  outline-offset: 2px;
+}
